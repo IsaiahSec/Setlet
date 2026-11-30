@@ -752,6 +752,10 @@
   padding-top: 14px;
 }
 
+.mysets-card > button {
+  margin-top: 10px;
+}
+
 .mysets-card .mysets-study-button {
   min-width: 0;
   flex: 1 1 88px;
