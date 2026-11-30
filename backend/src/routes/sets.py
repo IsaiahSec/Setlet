@@ -23,7 +23,11 @@ def create_set():
 @sets_bp.get("")
 @require_auth
 def list_sets():
-    return jsonify({"sets": study_sets.list_sets(g.user_id)}), 200
+    try:
+        sets = study_sets_service.list_sets(g.user_id, request.args.get("q"))
+    except study_sets_service.ValidationError as error:
+        return jsonify({"error": error.message}), 400
+    return jsonify({"sets": sets}), 200
 
 
 @sets_bp.get("/public")
@@ -35,10 +39,19 @@ def list_public_sets():
             request.args.get("q"),
             request.args.get("page"),
             request.args.get("page_size"),
+            request.args.get("owner_id"),
+            request.args.get("shared_from"),
+            request.args.get("shared_to"),
         )
     except study_sets_service.ValidationError as error:
         return jsonify({"error": error.message}), 400
     return jsonify(result), 200
+
+
+@sets_bp.get("/recent")
+@require_auth
+def list_recent_sets():
+    return jsonify({"sets": study_sets.list_recent_sets(g.user_id)}), 200
 
 
 @sets_bp.get("/<int:set_id>")
@@ -47,6 +60,7 @@ def get_set(set_id):
     result = study_sets.get_set_for_viewer(set_id, g.user_id)
     if result is None:
         return jsonify({"error": "Set not found"}), 404
+    study_sets.record_recent_view(g.user_id, set_id)
     result["is_owner"] = result["owner_id"] == g.user_id
     return jsonify(result), 200
 
@@ -104,3 +118,16 @@ def delete_card(set_id, card_id):
     if not cards.delete_card(g.user_id, set_id, card_id):
         return jsonify({"error": "Not found"}), 404
     return "", 204
+
+
+@sets_bp.put("/<int:set_id>/cards/order")
+@require_auth
+def reorder_cards(set_id):
+    data = request.get_json(silent=True)
+    try:
+        result = cards_service.reorder_cards(g.user_id, set_id, data)
+    except cards_service.ValidationError as error:
+        return jsonify({"error": error.message}), 400
+    if result is None:
+        return jsonify({"error": "Set not found"}), 404
+    return jsonify({"cards": result}), 200

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   render,
   screen,
-  waitFor,
   cleanup,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -78,11 +77,24 @@ describe("PublicSetView page", () => {
     expect(link.getAttribute("href")).toBe("/study/5");
   });
 
+  test("provides a Flip through link for the set", async () => {
+    renderPublicSetView();
+
+    const link = await screen.findByRole("link", {
+      name: "Flip through",
+    });
+
+    expect(link.getAttribute("href")).toBe("/flip/5");
+  });
+
   test("does not show editing or deletion controls", async () => {
     renderPublicSetView();
 
     expect(await screen.findByText("Biology")).toBeTruthy();
 
+    expect(
+      screen.queryByRole("link", { name: "Edit this set" })
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: /edit/i })
     ).toBeNull();
@@ -92,7 +104,7 @@ describe("PublicSetView page", () => {
     ).toBeNull();
   });
 
-  test("redirects the owner to their set editor", async () => {
+  test("shows the owner an edit link without redirecting", async () => {
     getSet.mockResolvedValue({
       ...exampleSet,
       is_owner: true,
@@ -100,12 +112,11 @@ describe("PublicSetView page", () => {
 
     renderPublicSetView();
 
-    await waitFor(() => {
-      expect(mockNavigate).toHaveBeenCalledWith(
-        "/mysets/5",
-        { replace: true }
-      );
-    });
+    expect(await screen.findByText("Biology")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Edit this set" }).getAttribute("href")
+    ).toBe("/mysets/5");
+    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   test("shows Set not found for a 404 response", async () => {

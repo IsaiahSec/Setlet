@@ -86,8 +86,14 @@ export function clearToken() {
 }
 
  // get the current user's study sets
-export function listSets() {
-  return request("/sets");
+export function listSets(query = "") {
+  const params = new URLSearchParams({ q: query });
+  return request(`/sets?${params.toString()}`);
+}
+
+// get the current user's recently viewed study sets
+export function listRecentSets() {
+  return request("/sets/recent");
 }
 
 // create a new study set
@@ -142,6 +148,15 @@ export function deleteCard(setId, cardId) {
         method: "DELETE",
     });
 }
+
+// Reorder all cards in a study set
+export function reorderCards(setId, cardIds) {
+  return request(`/sets/${setId}/cards/order`, {
+    method: "PUT",
+    body: JSON.stringify({ card_ids: cardIds }),
+  });
+}
+
 // Get the flashcards for a study session
 export function getStudySession(setId) {
   return request(`/sets/${setId}/study`);
@@ -155,13 +170,70 @@ export function reviewCard(cardId, rating) {
   });
 }
 
-// Get public study sets with search and pagination
-export function listPublicSets(query = "", page = 1, pageSize = 10) {
+// Submit feedback from the current user
+export function sendFeedback(message) {
+  return request("/feedback", {
+    method: "POST",
+    body: JSON.stringify({ message }),
+  });
+}
+
+// List the current user's notes
+export function listNotes() {
+  return request("/notes");
+}
+
+// Get one of the current user's notes
+export function getNote(id) {
+  return request(`/notes/${id}`);
+}
+
+// Create a note for the current user
+export function createNote(title, body) {
+  return request("/notes", {
+    method: "POST",
+    body: JSON.stringify({ title, body }),
+  });
+}
+
+// Update a note owned by the current user
+export function updateNote(id, data) {
+  return request(`/notes/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+// Delete a note owned by the current user
+export function deleteNote(id) {
+  return request(`/notes/${id}`, {
+    method: "DELETE",
+  });
+}
+
+// Derive candidate cards from one of the current user's notes
+export function deriveCards(id) {
+  return request(`/notes/${id}/derive`, {
+    method: "POST",
+  });
+}
+
+// Get the current user's review history and due-card statistics
+export function getHistory() {
+  return request("/history");
+}
+
+// Get public study sets with search, filters, and pagination
+export function listPublicSets(query = "", page = 1, pageSize = 10, filters = {}) {
   const params = new URLSearchParams({
     q: query,
     page: String(page),
     page_size: String(pageSize),
   });
+
+  if (filters.ownerId) params.set("owner_id", String(filters.ownerId));
+  if (filters.sharedFrom) params.set("shared_from", filters.sharedFrom);
+  if (filters.sharedTo) params.set("shared_to", filters.sharedTo);
 
   return request(`/sets/public?${params.toString()}`);
 }

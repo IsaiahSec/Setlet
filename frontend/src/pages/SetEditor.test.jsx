@@ -17,12 +17,25 @@ vi.mock("../services/api", () => ({
   createCard: vi.fn(),
   updateCard: vi.fn(),
   deleteCard: vi.fn(),
+  reorderCards: vi.fn(),
 }));
+
+const mockNavigate = vi.hoisted(() => vi.fn());
+
+vi.mock("react-router-dom", async () => {
+  const actual = await vi.importActual("react-router-dom");
+
+  return {
+    ...actual,
+    useNavigate: () => mockNavigate,
+  };
+});
 
 const sampleSet = {
   id: 2,
   title: "Biology Chapter 1",
   description: "Cells",
+  is_owner: true,
   cards: [
     {
       id: 1,
@@ -40,6 +53,12 @@ function renderEditor() {
       </Routes>
     </MemoryRouter>
   );
+}
+
+function getCardFrontOrder() {
+  return Array.from(
+    document.querySelectorAll(".seteditor-card textarea[id^='front-']")
+  ).map((field) => field.value);
 }
 
 afterEach(() => {
@@ -73,6 +92,7 @@ beforeEach(() => {
   });
 
   api.deleteCard.mockResolvedValue({});
+  api.reorderCards.mockResolvedValue({});
 });
 
 describe("Set Editor", () => {
@@ -94,6 +114,36 @@ describe("Set Editor", () => {
     expect(screen.getByText("Cards (1)")).toBeTruthy();
 
     expect(api.getSet).toHaveBeenCalledWith("2");
+  });
+
+  it("redirects non-owners without rendering editing controls", async () => {
+    api.getSet.mockResolvedValue({
+      ...sampleSet,
+      is_owner: false,
+    });
+
+    renderEditor();
+
+    await waitFor(() => {
+      expect(mockNavigate).toHaveBeenCalledWith("/public/2", {
+        replace: true,
+      });
+    });
+
+    expect(screen.queryByLabelText("Visibility")).toBeNull();
+    expect(screen.queryByLabelText("set-title")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save Changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Create Card" })).toBeNull();
+  });
+
+  it("provides a Flip through link for the current set", async () => {
+    renderEditor();
+
+    const link = await screen.findByRole("link", {
+      name: "Flip through",
+    });
+
+    expect(link.getAttribute("href")).toBe("/flip/2");
   });
 
   it("updates the study set title", async () => {
@@ -218,6 +268,100 @@ describe("Set Editor", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("sends the complete reordered card IDs and updates the order after success", async () => {
+    api.getSet.mockResolvedValue({
+      ...sampleSet,
+      cards: [
+        { id: 1, front: "First", back: "Answer 1" },
+        { id: 2, front: "Second", back: "Answer 2" },
+        { id: 3, front: "Third", back: "Answer 3" },
+      ],
+    });
+
+    let finishReorder;
+    api.reorderCards.mockReturnValue(
+      new Promise((resolve) => {
+        finishReorder = resolve;
+      })
+    );
+
+    renderEditor();
+    await screen.findByDisplayValue("First");
+
+    const moveDownButtons = screen.getAllByRole("button", {
+      name: "Move down",
+    });
+    fireEvent.click(moveDownButtons[0]);
+
+    expect(api.reorderCards).toHaveBeenCalledWith("2", [2, 1, 3]);
+    expect(getCardFrontOrder()).toEqual(["First", "Second", "Third"]);
+    expect(
+      screen.getAllByRole("button", { name: "Move up" })
+        .every((button) => button.disabled)
+    ).toBe(true);
+    expect(
+      screen.getAllByRole("button", { name: "Move down" })
+        .every((button) => button.disabled)
+    ).toBe(true);
+
+    finishReorder({});
+
+    await waitFor(() => {
+      expect(getCardFrontOrder()).toEqual(["Second", "First", "Third"]);
+    });
+    expect(
+      await screen.findByText("Card order updated successfully.")
+    ).toBeTruthy();
+  });
+
+  it("preserves card order and shows an error when reordering fails", async () => {
+    api.getSet.mockResolvedValue({
+      ...sampleSet,
+      cards: [
+        { id: 1, front: "First", back: "Answer 1" },
+        { id: 2, front: "Second", back: "Answer 2" },
+      ],
+    });
+    api.reorderCards.mockRejectedValue(new Error("Unable to reorder cards"));
+
+    renderEditor();
+    await screen.findByDisplayValue("First");
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Move down" })[0]
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "Unable to reorder cards"
+    );
+    expect(getCardFrontOrder()).toEqual(["First", "Second"]);
+  });
+
+  it("disables move up and down on the first and last cards", async () => {
+    api.getSet.mockResolvedValue({
+      ...sampleSet,
+      cards: [
+        { id: 1, front: "First", back: "Answer 1" },
+        { id: 2, front: "Second", back: "Answer 2" },
+      ],
+    });
+
+    renderEditor();
+    await screen.findByDisplayValue("First");
+
+    const moveUpButtons = screen.getAllByRole("button", {
+      name: "Move up",
+    });
+    const moveDownButtons = screen.getAllByRole("button", {
+      name: "Move down",
+    });
+
+    expect(moveUpButtons[0].disabled).toBe(true);
+    expect(moveDownButtons[0].disabled).toBe(false);
+    expect(moveUpButtons[1].disabled).toBe(false);
+    expect(moveDownButtons[1].disabled).toBe(true);
   });
 
   it("shows an error when loading fails", async () => {

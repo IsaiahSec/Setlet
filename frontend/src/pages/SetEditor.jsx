@@ -1,17 +1,19 @@
 
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   getSet,
   updateSet,
   createCard,
   updateCard,
   deleteCard,
+  reorderCards,
 } from "../services/api";
 import "./SetEditor.css";
 
 function SetEditor() {
   const { setId } = useParams();
+  const navigate = useNavigate();
 
   const [studySet, setStudySet] = useState(null);
   const [title, setTitle] = useState("");
@@ -24,6 +26,8 @@ function SetEditor() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const reorderInFlight = useRef(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -34,11 +38,17 @@ function SetEditor() {
     async function loadSet() {
       setLoading(true);
       setError("");
+      setStudySet(null);
 
       try {
         const data = await getSet(setId);
 
         if (!active) return;
+
+        if (data.is_owner === false) {
+          navigate(`/public/${setId}`, { replace: true });
+          return;
+        }
 
         setStudySet(data);
         setTitle(data.title || "");
@@ -59,7 +69,7 @@ function SetEditor() {
     return () => {
       active = false;
     };
-  }, [setId]);
+  }, [setId, navigate]);
 
   // Save title and description
   async function handleSaveSet(event) {
@@ -214,6 +224,38 @@ async function handleVisibilityChange(event) {
     }
   }
 
+  async function handleReorderCard(index, direction) {
+    if (reorderInFlight.current) return;
+
+    const targetIndex = index + direction;
+    if (targetIndex < 0 || targetIndex >= cards.length) return;
+
+    const reorderedCards = [...cards];
+    [reorderedCards[index], reorderedCards[targetIndex]] = [
+      reorderedCards[targetIndex],
+      reorderedCards[index],
+    ];
+
+    reorderInFlight.current = true;
+    setReordering(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      await reorderCards(
+        setId,
+        reorderedCards.map((card) => card.id)
+      );
+      setCards(reorderedCards);
+      setSuccess("Card order updated successfully.");
+    } catch (err) {
+      setError(err.message || "Unable to reorder cards. Please try again.");
+    } finally {
+      reorderInFlight.current = false;
+      setReordering(false);
+    }
+  }
+
   // Update card inputs locally
   function handleCardChange(cardId, field, value) {
     setCards((previous) =>
@@ -254,6 +296,14 @@ async function handleVisibilityChange(event) {
     Study
   </Link>
 )}
+          {studySet && (
+            <Link
+              to={`/flip/${setId}`}
+              className="seteditor-study-button"
+            >
+              Flip through
+            </Link>
+          )}
 
           {studySet && (
   <div
@@ -421,6 +471,20 @@ async function handleVisibilityChange(event) {
                       />
 
                       <div className="seteditor-actions">
+                        <button
+                          type="button"
+                          disabled={reordering || index === 0}
+                          onClick={() => handleReorderCard(index, -1)}
+                        >
+                          Move up
+                        </button>
+                        <button
+                          type="button"
+                          disabled={reordering || index === cards.length - 1}
+                          onClick={() => handleReorderCard(index, 1)}
+                        >
+                          Move down
+                        </button>
                         <button
                           type="button"
                           disabled={saving}

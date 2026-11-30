@@ -1,13 +1,21 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { listSets, createSet, deleteSet } from "../services/api";
+import {
+  listSets,
+  listRecentSets,
+  createSet,
+  deleteSet,
+} from "../services/api";
 import "./MySets.css";
 
 function MySets() {
   const navigate = useNavigate();
 
   const [sets, setSets] = useState([]);
+  const [recentSets, setRecentSets] = useState([]);
+  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(true);
@@ -16,19 +24,68 @@ function MySets() {
   const [confirmId, setConfirmId] = useState(null);
   const [error, setError] = useState("");
 
+  const totalCards = sets.reduce(
+    (total, set) => total + (Number(set.card_count) || 0),
+    0
+  );
+  const sharedSets = sets.filter(
+    (set) => set.visibility === "public"
+  ).length;
+
   useEffect(() => {
+    const timer = setTimeout(() => setQuery(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    let active = true;
+
     async function loadSets() {
+      setLoading(true);
+      setError("");
+
       try {
-        const data = await listSets();
+        const data = await listSets(query);
+        if (!active) return;
         setSets(Array.isArray(data) ? data : data.sets || []);
       } catch (err) {
-        setError(err.message);
+        if (active) {
+          setError(err.message);
+          setSets([]);
+        }
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadSets();
+
+    return () => {
+      active = false;
+    };
+  }, [query]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadRecentSets() {
+      try {
+        const data = await listRecentSets();
+        if (active) {
+          setRecentSets(
+            Array.isArray(data?.sets) ? data.sets.slice(0, 4) : []
+          );
+        }
+      } catch {
+        if (active) setRecentSets([]);
+      }
+    }
+
+    loadRecentSets();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleCreate(event) {
@@ -75,9 +132,32 @@ function MySets() {
   return (
     <main className="mysets-page">
       <div className="mysets-container">
-        <header className="mysets-header">
-          <h1>My Study Sets</h1>
-          <p>Create and manage your flashcard collections.</p>
+        <header className="mysets-header mysets-dashboard-header">
+          <div className="mysets-hero-copy">
+            <span className="dashboard-kicker">Your learning space</span>
+            <h1>My Study Sets</h1>
+            <p>Create and manage your flashcard collections.</p>
+          </div>
+          <div className="mysets-overview" aria-label="Study overview">
+            <div className="mysets-stat">
+              <span className="mysets-stat-value">
+                {loading ? "—" : sets.length}
+              </span>
+              <span className="mysets-stat-label">Study sets</span>
+            </div>
+            <div className="mysets-stat">
+              <span className="mysets-stat-value">
+                {loading ? "—" : totalCards}
+              </span>
+              <span className="mysets-stat-label">Flashcards</span>
+            </div>
+            <div className="mysets-stat">
+              <span className="mysets-stat-value">
+                {loading ? "—" : sharedSets}
+              </span>
+              <span className="mysets-stat-label">Shared</span>
+            </div>
+          </div>
         </header>
 
         <section className="mysets-panel">
@@ -118,13 +198,56 @@ function MySets() {
           </p>
         )}
 
+        {recentSets.length > 0 && (
+          <section
+            className="mysets-panel"
+            aria-labelledby="recent-sets-heading"
+          >
+            <h2 id="recent-sets-heading">Recently viewed</h2>
+            <div className="mysets-recent-grid">
+              {recentSets.map((set) => (
+                <article className="mysets-recent-card" key={set.id}>
+                  <h3>
+                    <Link
+                      to={
+                        set.is_owner
+                          ? `/mysets/${set.id}`
+                          : `/public/${set.id}`
+                      }
+                    >
+                      {set.title}
+                    </Link>
+                  </h3>
+                  {!set.is_owner && set.owner_name && (
+                    <p>By {set.owner_name}</p>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="mysets-panel">
           <h2>Your Sets</h2>
+
+          <label htmlFor="mysets-search">Search your sets</label>
+          <input
+            id="mysets-search"
+            className="publicsets-search"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by title or description..."
+          />
 
           {loading ? (
             <p>Loading your study sets...</p>
           ) : sets.length === 0 ? (
-            <p>No study sets yet. Create your first set above!</p>
+            <p>
+              {query
+                ? "No study sets match your search."
+                : "No study sets yet. Create your first set above!"}
+            </p>
           ) : (
             <div className="mysets-grid">
               {sets.map((set) => (
@@ -151,13 +274,19 @@ function MySets() {
                  </p>
                 )}
 
-                  <div className="mysets-actions">
+                  <div className="mysets-actions mysets-study-actions">
                     <Link
                       to={`/study/${set.id}`}
                       className="mysets-study-button"
                     >
                      Study
                    </Link>
+                    <Link
+                      to={`/flip/${set.id}`}
+                      className="mysets-study-button"
+                    >
+                      Flip through
+                    </Link>
                   </div>
 
                   {confirmId === set.id ? (

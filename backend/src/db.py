@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS study_sets (
     title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private', 'public')),
+    shared_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 )
@@ -33,6 +34,7 @@ CARDS_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS cards (
     id SERIAL PRIMARY KEY,
     set_id INTEGER NOT NULL REFERENCES study_sets(id) ON DELETE CASCADE,
+    position INTEGER,
     front TEXT NOT NULL,
     back TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -64,6 +66,38 @@ CREATE TABLE IF NOT EXISTS review_logs (
 )
 """
 
+RECENT_SETS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS recent_sets (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    set_id INTEGER NOT NULL REFERENCES study_sets(id) ON DELETE CASCADE,
+    viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, set_id)
+)
+"""
+
+FEEDBACK_LIMITS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS feedback_limits (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    last_submitted_at TIMESTAMPTZ NOT NULL
+)
+"""
+
+FEEDBACK_BLACKLIST_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS feedback_blacklist (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
+)
+"""
+
+NOTES_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS notes (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)
+"""
+
 
 def get_connection():
     database_url = os.environ.get("DATABASE_URL")
@@ -79,9 +113,37 @@ def init_db():
         with conn, conn.cursor() as cur:
             cur.execute(USERS_TABLE_SQL)
             cur.execute(STUDY_SETS_TABLE_SQL)
+            cur.execute(
+                "ALTER TABLE study_sets "
+                "ADD COLUMN IF NOT EXISTS shared_at TIMESTAMPTZ"
+            )
+            cur.execute(
+                "UPDATE study_sets "
+                "SET shared_at = updated_at "
+                "WHERE visibility = 'public' AND shared_at IS NULL"
+            )
             cur.execute(CARDS_TABLE_SQL)
+            cur.execute(
+                "ALTER TABLE cards "
+                "ADD COLUMN IF NOT EXISTS position INTEGER"
+            )
+            cur.execute(
+                "WITH ranked AS ("
+                "SELECT id, ROW_NUMBER() OVER (PARTITION BY set_id ORDER BY id ASC) "
+                "AS new_position "
+                "FROM cards WHERE position IS NULL"
+                ") "
+                "UPDATE cards AS c "
+                "SET position = ranked.new_position "
+                "FROM ranked "
+                "WHERE c.id = ranked.id"
+            )
             cur.execute(REVIEW_STATE_TABLE_SQL)
             cur.execute(REVIEW_LOGS_TABLE_SQL)
+            cur.execute(RECENT_SETS_TABLE_SQL)
+            cur.execute(FEEDBACK_LIMITS_TABLE_SQL)
+            cur.execute(FEEDBACK_BLACKLIST_TABLE_SQL)
+            cur.execute(NOTES_TABLE_SQL)
             cur.execute(
                 "CREATE INDEX IF NOT EXISTS study_sets_owner_id_idx "
                 "ON study_sets(owner_id)"
@@ -96,6 +158,14 @@ def init_db():
             cur.execute(
                 "CREATE INDEX IF NOT EXISTS review_logs_user_reviewed_at_idx "
                 "ON review_logs(user_id, reviewed_at)"
+            )
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS recent_sets_user_viewed_at_idx "
+                "ON recent_sets(user_id, viewed_at DESC)"
+            )
+            cur.execute(
+                "CREATE INDEX IF NOT EXISTS notes_user_created_at_idx "
+                "ON notes(user_id, created_at DESC, id DESC)"
             )
     finally:
         conn.close()

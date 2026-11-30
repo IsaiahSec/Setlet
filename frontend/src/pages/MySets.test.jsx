@@ -9,12 +9,18 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import MySets from "./MySets";
-import { listSets, createSet, deleteSet } from "../services/api";
+import {
+  listSets,
+  listRecentSets,
+  createSet,
+  deleteSet,
+} from "../services/api";
 
 const mockNavigate = vi.fn();
 
 vi.mock("../services/api", () => ({
   listSets: vi.fn(),
+  listRecentSets: vi.fn(),
   createSet: vi.fn(),
   deleteSet: vi.fn(),
 }));
@@ -41,6 +47,7 @@ describe("MySets page", () => {
     cleanup();
     vi.resetAllMocks();
     listSets.mockResolvedValue([]);
+    listRecentSets.mockResolvedValue({ sets: [] });
   });
 
   test("displays the user's study sets", async () => {
@@ -71,6 +78,93 @@ describe("MySets page", () => {
       await screen.findByText(
         "No study sets yet. Create your first set above!"
       )
+    ).toBeTruthy();
+  });
+
+  test("renders recent sets with owner-aware links and names", async () => {
+    listRecentSets.mockResolvedValue({
+      sets: [
+        { id: 1, title: "My Biology", is_owner: true, owner_name: "Me" },
+        { id: 2, title: "Shared Math", is_owner: false, owner_name: "Alex" },
+        { id: 3, title: "Physics", is_owner: false, owner_name: "Sam" },
+        { id: 4, title: "History", is_owner: true },
+        { id: 5, title: "Extra set", is_owner: false, owner_name: "Jo" },
+      ],
+    });
+
+    renderMySets();
+
+    const recentPanel = await screen.findByRole("region", {
+      name: "Recently viewed",
+    });
+    expect(recentPanel.querySelectorAll("article")).toHaveLength(4);
+    expect(
+      screen.getByRole("link", { name: "My Biology" }).getAttribute("href")
+    ).toBe("/mysets/1");
+    expect(
+      screen.getByRole("link", { name: "Shared Math" }).getAttribute("href")
+    ).toBe("/public/2");
+    expect(recentPanel.textContent).toContain("By Alex");
+    expect(recentPanel.textContent).not.toContain("By Me");
+    expect(screen.queryByText("Extra set")).toBeNull();
+  });
+
+  test("hides the recent panel when there are no recent sets", async () => {
+    renderMySets();
+
+    await screen.findByText("Your Sets");
+
+    expect(
+      screen.queryByRole("region", { name: "Recently viewed" })
+    ).toBeNull();
+  });
+
+  test("keeps My Sets usable when loading recent sets fails", async () => {
+    listRecentSets.mockRejectedValue(new Error("Unable to load recents"));
+    listSets.mockResolvedValue([
+      {
+        id: 8,
+        title: "Current study set",
+        description: "Still available",
+        card_count: 2,
+      },
+    ]);
+
+    renderMySets();
+
+    expect(await screen.findByText("Your Sets")).toBeTruthy();
+    const currentSetLink = screen.getByRole("link", {
+      name: "Current study set",
+    });
+    expect(currentSetLink.getAttribute("href")).toBe("/mysets/8");
+    expect(
+      screen.queryByRole("region", { name: "Recently viewed" })
+    ).toBeNull();
+  });
+
+  test("searches the user's sets after a 300 ms debounce", async () => {
+    renderMySets();
+
+    await waitFor(() => expect(listSets).toHaveBeenCalledWith(""));
+    fireEvent.change(screen.getByLabelText("Search your sets"), {
+      target: { value: "Biology" },
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(listSets).not.toHaveBeenCalledWith("Biology");
+
+    await waitFor(() => expect(listSets).toHaveBeenCalledWith("Biology"));
+  });
+
+  test("shows a distinct empty state when search has no matches", async () => {
+    renderMySets();
+
+    fireEvent.change(screen.getByLabelText("Search your sets"), {
+      target: { value: "Unknown topic" },
+    });
+
+    expect(
+      await screen.findByText("No study sets match your search.")
     ).toBeTruthy();
   });
 
@@ -178,7 +272,7 @@ describe("MySets page", () => {
     expect(screen.queryByText("Public")).toBeNull();
   });
 
-  test("displays a Study link for each set", async () => {
+  test("displays Study and Flip through links for each set", async () => {
     listSets.mockResolvedValue([
       {
         id: 1,
@@ -203,6 +297,14 @@ describe("MySets page", () => {
     expect(studyLinks).toHaveLength(2);
     expect(studyLinks[0].getAttribute("href")).toBe("/study/1");
     expect(studyLinks[1].getAttribute("href")).toBe("/study/2");
+
+    const flipLinks = screen.getAllByRole("link", {
+      name: "Flip through",
+    });
+
+    expect(flipLinks).toHaveLength(2);
+    expect(flipLinks[0].getAttribute("href")).toBe("/flip/1");
+    expect(flipLinks[1].getAttribute("href")).toBe("/flip/2");
   });
 
 });

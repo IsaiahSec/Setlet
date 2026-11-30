@@ -15,7 +15,12 @@ import MySets from "./pages/MySets";
 import PublicSets from "./pages/PublicSets";
 import SetEditor from "./pages/SetEditor";
 import StudyReview from "./pages/StudyReview";
+import FlipThrough from "./pages/FlipThrough";
 import PublicSetView from "./pages/PublicSetView";
+import Feedback from "./pages/Feedback";
+import Notes from "./pages/Notes";
+import NoteDetail from "./pages/NoteDetail";
+import History from "./pages/History";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import { getToken, clearToken } from "./services/api";
@@ -34,14 +39,23 @@ function Navigation({ isLoggedIn, onLogout }) {
   }
 
   return (
-    <nav>
-      <Link to="/mysets">My Sets</Link>
-      {" | "}
-      <Link to="/public">Public Sets</Link>
-      {" | "}
-      <button type="button" onClick={handleLogout}>
-        Log out
-      </button>
+    <nav className="app-nav" aria-label="Main navigation">
+      <div className="app-nav-inner">
+        <Link className="app-brand" to="/mysets">
+          <span className="app-brand-mark" aria-hidden="true">S</span>
+          Setlet
+        </Link>
+        <div className="app-nav-links">
+          <Link to="/mysets">My Sets</Link>
+          <Link to="/public">Public Sets</Link>
+          <Link to="/feedback">Feedback</Link>
+          <Link to="/notes">Notes</Link>
+          <Link to="/history">History</Link>
+          <button type="button" onClick={handleLogout}>
+            Log out
+          </button>
+        </div>
+      </div>
     </nav>
   );
 }
@@ -98,6 +112,11 @@ function App() {
           <Route path="/public" element={<PublicSets />} />
           <Route path="/public/:setId" element={<PublicSetView />} />
           <Route path="/study/:setId" element={<StudyReview />} />
+          <Route path="/flip/:setId" element={<FlipThrough />} />
+          <Route path="/feedback" element={<Feedback />} />
+          <Route path="/notes" element={<Notes />} />
+          <Route path="/notes/:noteId" element={<NoteDetail />} />
+          <Route path="/history" element={<History />} />
         </Route>
 
         {/* unknown paths redirect home */}
