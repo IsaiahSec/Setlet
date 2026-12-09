@@ -1,24 +1,43 @@
-# React + Vite
+# Setlet – Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Overview
 
-Currently, two official plugins are available:
+Setlet is a web-based study application developed as part of the CSCI 6397 – Software Engineering and AI course at the University of Central Arkansas.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The frontend provides a user-friendly interface for creating study sets, managing flashcards, browsing public study materials, converting notes into flashcards, and reviewing study materials.
 
-## React Compiler
+## Technologies Used
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- React
+- Vite
+- JavaScript
+- CSS
+- Vitest
+- React Testing Library
 
-## Expanding the Oxlint configuration
+## Main Features
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- User login and registration
+- Study set creation, editing, and deletion
+- Flashcard management and reordering
+- Public study sets with search and filtering
+- Flashcard review and study sessions
+- Note-to-flashcard conversion
+- Study history and user feedback
 
+## Getting Started
 
-## Environment Setup
+### 1. Install Dependencies
 
-Before running the frontend, copy `.env.example` to `.env` in the `frontend` directory.
+Navigate to the `frontend` directory and install the required dependencies:
+
+```bash
+npm install
+```
+
+### 2. Environment Setup
+
+Copy `.env.example` to `.env` in the `frontend` directory:
 
 ```bash
 cp .env.example .env
@@ -30,4 +49,54 @@ The `.env` file should contain the backend API URL:
 VITE_API_BASE_URL=http://localhost:5000
 ```
 
-Make sure the backend server is running on the configured port.
+Make sure the backend server is running on the configured port before starting the frontend.
+
+### 3. Run the Application
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Open the local URL displayed in the terminal to access the application.
+
+## Testing
+
+The frontend uses Vitest and React Testing Library to test components, user interactions, and application behavior.
+
+To run the frontend tests:
+
+```bash
+npx vitest run
+```
+
+## Production Build
+
+To create a production build:
+
+```bash
+npm run build
+```
+
+## Code Quality
+
+To check the code for linting issues:
+
+```bash
+npm run lint
+```
+
+## Development Approach
+
+The frontend was developed incrementally throughout the semester using GitHub issues, pull requests, automated testing, and manual testing.
+
+GitHub Copilot was used to support feature implementation, debugging, test generation, and code improvements. Generated changes were reviewed and tested before integration.
+
+## Project Team
+
+- **Tugba Agdas** – Frontend Development
+- **Isaiah** – Backend Development
+
+University of Central Arkansas  
+Fall 2026
