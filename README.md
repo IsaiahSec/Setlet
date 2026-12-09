@@ -7,6 +7,8 @@ A study-set creation and spaced-repetition review application inspired by Quizle
 - [PROPOSAL.md](https://github.com/IsaiahSec/Setlet/blob/8eaa2866b50ec2aae0e9a964731dc44e20a06687/PROPOSAL.md) - full project proposal: scope, features, specifications, requirements, MVP, and the team's AI Tools Agreement
 - [architecture.md](https://github.com/IsaiahSec/Setlet/blob/562340f69bf5a8f14d7e0cade2f13041a73df4d0/architecture.md) - current architecture and project skeleton
 - [AGENTS.md](https://github.com/IsaiahSec/Setlet/blob/8eaa2866b50ec2aae0e9a964731dc44e20a06687/AGENTS.md) - context and conventions for AI coding agents working in this repo
+- AI Audit Logs - logs documenting the team members' experience using AI tools while developing the application
+
 ## Tech Stack
 - **Frontend**: React (Vite)
 - **Backend**: Python (Flask)
